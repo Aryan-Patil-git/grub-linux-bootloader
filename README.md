@@ -1,5 +1,7 @@
 # GRUB & x86 Linux Bootloader (`grub-linux-bootloader`)
 
+[![CI](https://github.com/Aryan-Patil-git/grub-linux-bootloader/actions/workflows/ci.yml/badge.svg)](https://github.com/Aryan-Patil-git/grub-linux-bootloader/actions/workflows/ci.yml)
+
 Reference project inspired by **Project: Coding a GRUB bootloader for booting Linux** (`https://youtu.be/ukIajayMv5U`).
 
 Implements both the low-level x86 BIOS/MBR boot chain (`stage1.asm` $\rightarrow$ `stage2.asm` protected-mode transition) and GRUB2 / Linux x86 Boot Protocol tooling (`bootctl`, MBR/CHS/LBA parser & validator, Linux `bzImage` setup-header & zero-page builder, and GRUB rescue ISO builder).
@@ -45,4 +47,43 @@ docker build -t grub-linux-bootloader .
 # Or natively on Linux with nasm + grub-mkrescue + qemu-system-i386:
 bash scripts/build_iso.sh
 bash scripts/run_qemu.sh disk
+```
+
+## Boot Chain Architecture
+
+```mermaid
+flowchart LR
+    BIOS["x86 BIOS\n(0x7C00)"] --> S1["Stage 1 MBR\n(stage1.asm: A20 + INT 13h LBA)"]
+    S1 --> S2["Stage 2 Loader\n(stage2.asm: Flat 32-bit GDT\nReal -> Protected Mode)"]
+    S2 --> GRUB["GRUB2 / Multiboot1 &\nLinux bzImage Zero-Page\n(linux_boot.c, multiboot.h)"]
+    Tools["bootctl CLI\n(inspect/create MBR,\ninspect bzImage, gen-grub-cfg)"] -.-> S1 & GRUB
+```
+
+## Reproducible Verification Output
+
+Reproduce locally:
+```bash
+make all && make test
+./build/bootctl create-mbr build/demo.img 2048 131072 133120 262144
+./build/bootctl inspect-mbr build/demo.img
+```
+
+Observed output:
+```text
+Wrote valid 512-byte MBR to build/demo.img
+MBR Image: build/demo.img
+Signature: 0xaa55 (VALID)
+Partitions (2 used, 1 active):
+  #1  boot=*  type=0x83 (Linux native)  start_lba=2048        sectors=131072      CHS=0/32/33..8/73/1
+  #2  boot=-  type=0x83 (Linux native)  start_lba=133120      sectors=262144      CHS=8/73/2..24/154/2
+  #3  boot=-  type=0x00 (Empty       )  start_lba=0           sectors=0           CHS=0/0/0..0/0/0
+  #4  boot=-  type=0x00 (Empty       )  start_lba=0           sectors=0           CHS=0/0/0..0/0/0
+Validation: OK
+
+Running grub-linux-bootloader unit tests...
+  [PASS] test_chs_lba_roundtrip
+  [PASS] test_mbr_build_parse_and_validate
+  [PASS] test_mbr_rejects_overlap_and_bad_signature
+  [PASS] test_linux_bzimage_header_and_zero_page
+All grub-linux-bootloader tests passed!
 ```
