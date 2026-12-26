@@ -87,3 +87,9 @@ Running grub-linux-bootloader unit tests...
   [PASS] test_linux_bzimage_header_and_zero_page
 All grub-linux-bootloader tests passed!
 ```
+
+## Known Limitations & Future Improvements
+
+- **BIOS/MBR focus:** `stage1.asm` / `stage2.asm` target legacy 16-bit x86 BIOS Real Mode to 32-bit Protected Mode handoff, not 64-bit UEFI/Long Mode.
+- **ISO/QEMU build dependencies:** Full assembly (`nasm`), GRUB2 ISO creation (`grub-mkrescue`, `xorriso`), and emulation (`qemu-system-i386`) require Linux or the provided `Dockerfile`.
+- **Future work:** Add Long Mode (x86-64) paging setup, automated QEMU serial-console boot verification in CI, and GPT partition inspection in `bootctl`.
